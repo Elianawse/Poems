@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gedichte</title>
+  <link rel="stylesheet" href="styles.css" />
+  <meta name="description" content="Sammlung von Gedichten (PDF)">
+</head>
+<body>
+  <header>
+    <h1>Gedichte</h1>
+    <p class="subtitle">PDF‑Sammlung</p>
+  </header>
+
+  <main>
+    <section class="intro">
+      <p>Hier findest du die Gedichte als PDF. Tippe auf einen Titel zum Öffnen. Auf mobilen Geräten wird das PDF in einem neuen Tab geöffnet.</p>
+      <input id="search" type="search" placeholder="Suche nach Titel …" aria-label="Suche">
+    </section>
+
+    <section id="list" class="list" aria-live="polite"></section>
+
+    <template id="item-tpl">
+      <article class="item">
+        <h2 class="title"></h2>
+        <div class="actions">
+          <a class="open" target="_blank" rel="noopener">PDF öffnen</a>
+          <button class="toggle">Vorschau zeigen</button>
+        </div>
+        <div class="preview" hidden>
+          <object type="application/pdf" class="viewer"></object>
+          <p class="fallback">Wenn die Vorschau nicht lädt, nutze „PDF öffnen“.</p>
+        </div>
+      </article>
+    </template>
+  </main>
+
+  <footer>
+    <p>© <span id="year"></span> – Gedichtesammlung</p>
+  </footer>
+
+  <script>
+  const state = { poems: [], filtered: [] };
+
+  async function loadPoems() {
+    const res = await fetch('poems.json', {cache:'no-store'});
+    if (!res.ok) {
+      document.getElementById('list').innerHTML = '<p><strong>Hinweis:</strong> Datei <code>poems.json</code> nicht gefunden. Bitte folge der README und lege deine PDFs in <code>/pdfs</code> ab und trage sie in <code>poems.json</code> ein.</p>';
+      return;
+    }
+    const data = await res.json();
+    state.poems = Array.isArray(data) ? data : [];
+    state.filtered = state.poems;
+    renderList();
+  }
+
+  function renderList() {
+    const list = document.getElementById('list');
+    list.innerHTML = '';
+    const tpl = document.getElementById('item-tpl');
+    if (state.filtered.length === 0) {
+      list.innerHTML = '<p>Keine Treffer.</p>';
+      return;
+    }
+    state.filtered.forEach(item => {
+      const node = tpl.content.cloneNode(true);
+      const title = node.querySelector('.title');
+      const open = node.querySelector('.open');
+      const toggle = node.querySelector('.toggle');
+      const preview = node.querySelector('.preview');
+      const viewer = node.querySelector('.viewer');
+      title.textContent = item.title || item.file;
+      const url = 'pdfs/' + item.file;
+      open.href = url;
+      toggle.addEventListener('click', () => {
+        const hidden = preview.hasAttribute('hidden');
+        if (hidden) {
+          viewer.data = url + '#view=FitH';
+          preview.removeAttribute('hidden');
+          toggle.textContent = 'Vorschau verbergen';
+        } else {
+          preview.setAttribute('hidden','');
+          toggle.textContent = 'Vorschau zeigen';
+        }
+      });
+      list.appendChild(node);
+    });
+  }
+
+  function setupSearch() {
+    const input = document.getElementById('search');
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      state.filtered = state.poems.filter(p => (p.title || p.file).toLowerCase().includes(q));
+      renderList();
+    });
+  }
+
+  document.getElementById('year').textContent = new Date().getFullYear();
+  setupSearch();
+  loadPoems();
+  </script>
+</body>
+</html>
